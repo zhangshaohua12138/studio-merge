@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<script>document.documentElement.classList.add('js');try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FAF9F5">
+<title>名单合并去重 · 工作室</title>
+<meta name="description" content="合并两张名单并按手机号、姓名或整行去重：自动识别分隔符，统计重复数量，保留首次或末次记录，结果可复制或导出 CSV。">
+<meta name="application-name" content="名单合并去重">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="名单合并去重">
+<link rel="apple-touch-icon" href="assets/app-icon-192.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css?v=20261209c">
+<link rel="stylesheet" href="assets/tool.css?v=20261209c">
+<style>
+.mg-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px}
+.mg-kpi{border:1px solid var(--line); background:var(--surface); padding:12px 14px}
+.mg-kpi span{display:block; font-family:var(--mono); font-size:12px; letter-spacing:.1em; color:var(--muted); text-transform:uppercase}
+.mg-kpi b{display:block; margin-top:6px; font-family:var(--mono); font-size:clamp(18px,2vw,24px); color:var(--accent); font-weight:600}
+.mg-kpi.warn b{color:#ffb454}
+.sheet td.dup{color:#9c2b2b; font-weight:600}
+.sheet td.src{font-family:var(--mono); font-size:12px; color:#5c6a76; white-space:nowrap}
+@media (max-width:720px){ .mg-kpis{grid-template-columns:1fr 1fr} }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<a class="skip mono" href="#main">跳到正文</a>
+
+<header class="app-top">
+  <div class="wrap nav">
+    <a class="brand" href="https://studio.jevious.top/" aria-label="工作室 首页">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30"/>
+        <rect x="8" y="8" width="6" height="6" fill="currentColor"/><rect x="18" y="8" width="6" height="6" fill="currentColor"/><rect x="8" y="18" width="6" height="6" fill="currentColor"/><rect x="18.9" y="18.9" width="4.2" height="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      </svg>
+      <span>
+        <span class="brand-name">工作室</span>
+        <span class="brand-sub">GOV / ENTERPRISE</span>
+      </span>
+    </a>
+    <span class="app-title">名单合并去重</span>
+    <div class="nav-tools">
+      <a class="ghost-link" href="https://studio.jevious.top/">
+        <span>返回官网</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+      </a>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅色">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="app-main">
+  <div class="wrap">
+    <div class="app-head">
+      <h1>两张名单，<em>并成一张不重样的</em>。</h1>
+      <p class="lede">各科室报上来的表格式子不一样，手机号重复、姓名写法不一。贴进来，选一个键，合并去重后直接导 Excel。</p>
+      <div class="tl-note">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="M8 7.2v4M8 4.9v.9"/></svg>
+        <span>数据不出浏览器；分隔符自动识别逗号、制表符和空格。</span>
+      </div>
+    </div>
+
+    <div class="tl-stage">
+      <aside class="tl-panel" aria-label="合并设置">
+        <div class="tl-panel-h"><b>两张名单</b><span>Step 01</span></div>
+        <div class="field">
+          <label for="mgA">名单 A</label>
+          <textarea id="mgA" name="list_a" spellcheck="false">张建国,13800001101
+李海涛,13800001102
+王丽娟,13800001103
+赵志强,13800001104</textarea>
+          <div class="btn-row"><label class="btn ghost sm" for="mgAFile">导入 CSV<input id="mgAFile" type="file" data-csv-target="#mgA" accept=".csv,.txt,.tsv" hidden></label></div>
+        </div>
+        <div class="field">
+          <label for="mgB">名单 B</label>
+          <textarea id="mgB" name="list_b" spellcheck="false">李海涛,13800001102
+孙晓梅,13800001105
+周国庆,13800001106
+王丽娟,13800001103</textarea>
+          <div class="btn-row"><label class="btn ghost sm" for="mgBFile">导入 CSV<input id="mgBFile" type="file" data-csv-target="#mgB" accept=".csv,.txt,.tsv" hidden></label></div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="mgKey">去重依据</label>
+            <select id="mgKey" name="key">
+              <option value="phone" selected>手机号</option>
+              <option value="name">姓名</option>
+              <option value="line">整行</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mgKeep">保留</label>
+            <select id="mgKeep" name="keep">
+              <option value="first" selected>第一次出现</option>
+              <option value="last">最后一次出现</option>
+            </select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="mgSkipEmpty" name="skip_empty" checked>忽略空行</label>
+        <label class="check"><input type="checkbox" id="mgTrim" name="trim" checked>去掉每列首尾空格</label>
+        <div class="btn-row col">
+          <button class="btn" type="button" id="mgRun">合并去重</button>
+          <button class="btn ghost sm" type="button" id="mgReset">恢复示例名单</button>
+        </div>
+      </aside>
+
+      <section class="tl-output" aria-live="polite">
+        <div class="tl-bar">
+          <span class="tl-hint">合并结果</span>
+          <span class="tl-hint" id="mgStats">A 0 · B 0 → 0</span>
+        </div>
+        <div class="mg-kpis" id="mgKpis">
+          <div class="mg-kpi"><span>A 行数</span><b>0</b></div>
+          <div class="mg-kpi"><span>B 行数</span><b>0</b></div>
+          <div class="mg-kpi"><span>去掉重复</span><b>0</b></div>
+          <div class="mg-kpi"><span>合并后</span><b>0</b></div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-head">
+            <div>
+              <h4>合并结果</h4>
+              <p class="sub">按当前去重依据合并；重复项在状态列标出。</p>
+            </div>
+            <span class="seal">名单 · 预览</span>
+          </div>
+          <table>
+            <thead><tr><th class="num">#</th><th>内容</th><th>来源</th><th>状态</th></tr></thead>
+            <tbody id="mgBody"><tr class="empty-row"><td colspan="4">— 点「合并去重」开始 —</td></tr></tbody>
+          </table>
+          <div class="sheet-foot"><span>数据只在浏览器里处理</span><span id="mgFoot">—</span></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn ghost sm" type="button" id="mgCopy">复制结果</button>
+          <button class="btn ghost sm" type="button" id="mgCsv">导出 CSV</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="app-foot">
+<nav class="tool-switch" aria-label="小工具切换">
+      <span class="lb">更多小工具</span>
+        <a href="https://zhangshaohua12138.github.io/studio-material/">会议物料</a>
+        <a href="https://zhangshaohua12138.github.io/studio-checkin/">扫码签到</a>
+        <a href="https://zhangshaohua12138.github.io/studio-roster/">值班排班</a>
+        <a href="https://zhangshaohua12138.github.io/studio-track/">办事进度</a>
+        <a href="https://zhangshaohua12138.github.io/studio-survey/">满意度问卷</a>
+        <a href="https://zhangshaohua12138.github.io/studio-buzzer/">现场抢答</a>
+        <a href="https://zhangshaohua12138.github.io/studio-cert/">证书生成</a>
+        <a href="https://zhangshaohua12138.github.io/studio-lottery/">抽奖摇号</a>
+        <a href="./" aria-current="page">名单合并</a>
+        <a href="https://zhangshaohua12138.github.io/studio-wheel/">幸运大转盘</a>
+        <a href="https://zhangshaohua12138.github.io/studio-scratch/">刮刮卡</a>
+      <button class="btn ghost sm tool-print" type="button" data-print>打印当前结果</button>
+    </nav>
+      <p class="app-copy">© 2026 工作室 · 演示数据，不采集信息 · <a href="https://studio.jevious.top/">studio.jevious.top</a></p>
+    </div>
+  </div>
+</main>
+
+<script src="assets/main.js?v=20261209d"></script>
+<script src="assets/tool-merge.js?v=20261209a"></script>
+</body>
+</html>
