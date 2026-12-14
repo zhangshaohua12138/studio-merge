@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="名单合并去重">
 <link rel="apple-touch-icon" href="assets/app-icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261214b">
-<link rel="stylesheet" href="assets/tool.css?v=20261214b">
-<link rel="stylesheet" href="assets/tool-merge.css?v=20261214b">
+<link rel="stylesheet" href="assets/style.css?v=20261214l">
+<link rel="stylesheet" href="assets/tool.css?v=20261214l">
+<link rel="stylesheet" href="assets/tool-merge.css?v=20261214l">
 </head>
 <body>
 <div class="progress" id="progress"></div>
@@ -36,7 +36,7 @@
     </a>
     <span class="app-title">名单合并去重</span>
     <div class="nav-tools">
-      <span class="store-badge" data-store-badge data-mode="local" title="数据只保存在这台设备的浏览器里">本地模式</span>
+      <span class="store-badge" data-store-badge data-mode="local" title="数据只保存在这台设备的浏览器里">检查中</span>
       <a class="ghost-link" href="https://studio.jevious.top/">
         <span>返回官网</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
@@ -107,7 +107,7 @@
             <li><b>操作</b>：每份名单一个框，粘贴或导入 CSV；点「合并去重」看结果；顺序用 ↑↓ 调，靠前的来源优先。</li>
             <li><b>去重键</b>：手机号最稳；只有姓名时选「姓名」；同名不同人要选「姓名 + 手机号」。</li>
             <li><b>冲突</b>：同一个键出现两种内容（比如部门写法不同），在「冲突明细」里点左边那条决定留谁，结果实时更新。</li>
-            <li><b>注意</b>：所有数据只在本机浏览器里跑，不上传；几千行也是单次遍历，不会卡。</li>
+            <li><b>注意</b>：合并全在浏览器本地算，不上传原始名单；几千行也是单次遍历，不会卡。</li>
           </ol>
         </details>
       </aside>
@@ -211,9 +211,9 @@
   </div>
 </main>
 
-<script src="assets/main.js?v=20261214b"></script>
-<script src="assets/store-base.js?v=20261214b"></script>
-<script src="assets/store-merge.js?v=20261214b"></script>
-<script src="assets/tool-merge.js?v=20261214b"></script>
+<script src="assets/main.js?v=20261214l"></script>
+<script src="assets/studio-store.js?v=20261214l"></script>
+<script src="assets/store-merge.js?v=20261214l"></script>
+<script src="assets/tool-merge.js?v=20261214l"></script>
 </body>
 </html>
