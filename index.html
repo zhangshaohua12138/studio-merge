@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="名单合并去重">
 <link rel="apple-touch-icon" href="assets/app-icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261214l">
-<link rel="stylesheet" href="assets/tool.css?v=20261214l">
-<link rel="stylesheet" href="assets/tool-merge.css?v=20261214l">
+<link rel="stylesheet" href="assets/style.css?v=20261215a">
+<link rel="stylesheet" href="assets/tool.css?v=20261215a">
+<link rel="stylesheet" href="assets/tool-merge.css?v=20261215a">
 </head>
 <body>
 <div class="progress" id="progress"></div>
@@ -84,15 +84,17 @@
         <div class="field">
           <label for="mgKeep">重复时默认保留</label>
           <select id="mgKeep">
-            <option value="first" selected>最先出现的</option>
+            <option value="merge" selected>合并（补全空列）</option>
+            <option value="first">最先出现的</option>
             <option value="last">最后出现的</option>
           </select>
-          <span class="hint">冲突面板里手动挑过的条目，以手动选择为准。</span>
+          <span class="hint">「合并」把同键几行互相缺的列补全，冲突列的差异在「冲突明细」里标橙；手动挑过的条目以手动选择为准（不再补全）。</span>
         </div>
 
         <label class="check"><input type="checkbox" id="mgSkipEmpty" checked>忽略空行</label>
         <label class="check"><input type="checkbox" id="mgTrim" checked>去掉每列首尾空格</label>
         <label class="check"><input type="checkbox" id="mgHeader" checked>识别并跳过表头行</label>
+        <p class="mg-hdr-note" id="mgHeaderNote">表头判定：—</p>
 
         <div class="btn-row col">
           <button class="btn" type="button" id="mgRun">合并去重</button>
@@ -107,6 +109,7 @@
             <li><b>操作</b>：每份名单一个框，粘贴或导入 CSV；点「合并去重」看结果；顺序用 ↑↓ 调，靠前的来源优先。</li>
             <li><b>去重键</b>：手机号最稳；只有姓名时选「姓名」；同名不同人要选「姓名 + 手机号」。</li>
             <li><b>冲突</b>：同一个键出现两种内容（比如部门写法不同），在「冲突明细」里点左边那条决定留谁，结果实时更新。</li>
+            <li><b>留档</b>：合并后点「保存到服务器」，最多留最近 10 条；只存统计（份数、行数、条数、来源），不存名单内容，换电脑也能看历史。</li>
             <li><b>注意</b>：合并全在浏览器本地算，不上传原始名单；几千行也是单次遍历，不会卡。</li>
           </ol>
         </details>
@@ -126,6 +129,7 @@
         </div>
 
         <div class="mg-warn" id="mgWarn" hidden></div>
+        <div class="mg-warn mg-hint" id="mgImportHint" hidden></div>
 
         <div class="mg-tabs" role="tablist">
           <button type="button" role="tab" data-pane="result" aria-selected="true">合并结果</button>
@@ -138,7 +142,7 @@
             <div class="sheet-head">
               <div>
                 <h4>合并后的名单</h4>
-                <p class="sub">同一去重键只保留一条；「合并」列表示这一条吸收了同键的几行。</p>
+                <p class="sub">同一去重键只保留一条；「合并」列表示这一条吸收了同键的几行（含字段级补全）。</p>
               </div>
               <span class="seal">名单 · 预览</span>
             </div>
@@ -148,7 +152,18 @@
             </table>
             <div class="sheet-foot"><span>数据只在浏览器里处理</span><span id="mgFoot">—</span></div>
           </div>
-          <p class="mg-archive" id="mgArchive">还没有合并留档。</p>
+          <p class="mg-archive" id="mgArchive" hidden></p>
+
+          <div class="mg-arc" id="mgArchives">
+            <div class="mg-arc-h">
+              <b>合并留档</b>
+              <span class="k" id="mgArcHint">最多保留最近 10 条 · 仅存聚合统计，不存名单内容</span>
+              <button class="btn ghost sm" type="button" id="mgSaveArc">保存到服务器</button>
+            </div>
+            <div class="mg-arc-list" id="mgArcList"><div class="tl-empty">还没有留档。合并一次后点「保存到服务器」。</div></div>
+            <div class="mg-arc-view" id="mgArcView" hidden></div>
+          </div>
+
           <div class="btn-row">
             <button class="btn ghost sm" type="button" id="mgMore" hidden>显示更多</button>
           </div>
@@ -211,9 +226,10 @@
   </div>
 </main>
 
-<script src="assets/main.js?v=20261214l"></script>
-<script src="assets/studio-store.js?v=20261214l"></script>
-<script src="assets/store-merge.js?v=20261214l"></script>
-<script src="assets/tool-merge.js?v=20261214l"></script>
+<script src="assets/main.js?v=20261215a"></script>
+<script src="assets/studio-store.js?v=20261215a"></script>
+<script src="assets/store-merge.js?v=20261215a"></script>
+<script src="assets/vendor/xlsx.full.min.js?v=20261215a"></script>
+<script src="assets/tool-merge.js?v=20261215a"></script>
 </body>
 </html>
