@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#FAF9F5">
 <title>名单合并去重 · 工作室</title>
-<meta name="description" content="合并两张名单并按手机号、姓名或整行去重：自动识别分隔符，统计重复数量，保留首次或末次记录，结果可复制或导出 CSV。">
+<meta name="description" content="把多份名单合并成一份：按手机号、姓名、姓名+手机或整行去重，冲突项可逐条挑选保留哪边，结果导出 CSV。纯本地处理。">
 <meta name="application-name" content="名单合并去重">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,18 +14,9 @@
 <meta name="apple-mobile-web-app-title" content="名单合并去重">
 <link rel="apple-touch-icon" href="assets/app-icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23CC785C'/%3E%3Crect x='8' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='8' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='8' y='18' width='6' height='6' fill='%23FAF9F5'/%3E%3Crect x='18' y='18' width='6' height='6' fill='none' stroke='%23FAF9F5' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=20261209c">
-<link rel="stylesheet" href="assets/tool.css?v=20261209c">
-<style>
-.mg-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px}
-.mg-kpi{border:1px solid var(--line); background:var(--surface); padding:12px 14px}
-.mg-kpi span{display:block; font-family:var(--mono); font-size:12px; letter-spacing:.1em; color:var(--muted); text-transform:uppercase}
-.mg-kpi b{display:block; margin-top:6px; font-family:var(--mono); font-size:clamp(18px,2vw,24px); color:var(--accent); font-weight:600}
-.mg-kpi.warn b{color:#ffb454}
-.sheet td.dup{color:#9c2b2b; font-weight:600}
-.sheet td.src{font-family:var(--mono); font-size:12px; color:#5c6a76; white-space:nowrap}
-@media (max-width:720px){ .mg-kpis{grid-template-columns:1fr 1fr} }
-</style>
+<link rel="stylesheet" href="assets/style.css?v=20261214b">
+<link rel="stylesheet" href="assets/tool.css?v=20261214b">
+<link rel="stylesheet" href="assets/tool-merge.css?v=20261214b">
 </head>
 <body>
 <div class="progress" id="progress"></div>
@@ -45,6 +36,7 @@
     </a>
     <span class="app-title">名单合并去重</span>
     <div class="nav-tools">
+      <span class="store-badge" data-store-badge data-mode="local" title="数据只保存在这台设备的浏览器里">本地模式</span>
       <a class="ghost-link" href="https://studio.jevious.top/">
         <span>返回官网</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
@@ -58,80 +50,143 @@
 
 <main id="main" class="app-main">
   <div class="wrap">
-    
 
     <div class="tl-stage">
       <aside class="tl-panel" aria-label="合并设置">
-        <div class="tl-panel-h"><b>两张名单</b><span>Step 01</span></div>
-        <div class="field">
-          <label for="mgA">名单 A</label>
-          <textarea id="mgA" name="list_a" spellcheck="false">张建国,13800001101
-李海涛,13800001102
-王丽娟,13800001103
-赵志强,13800001104</textarea>
-          <div class="btn-row"><label class="btn ghost sm" for="mgAFile">导入 CSV<input id="mgAFile" type="file" data-csv-target="#mgA" accept=".csv,.txt,.tsv" hidden></label></div>
+        <div class="tl-panel-h"><b>名单来源</b><span id="mgSrcCount">2 份</span></div>
+
+        <div class="mg-lists" id="mgLists"></div>
+
+        <div class="btn-row">
+          <button class="btn ghost sm" type="button" id="mgAdd">+ 添加一份名单</button>
         </div>
-        <div class="field">
-          <label for="mgB">名单 B</label>
-          <textarea id="mgB" name="list_b" spellcheck="false">李海涛,13800001102
-孙晓梅,13800001105
-周国庆,13800001106
-王丽娟,13800001103</textarea>
-          <div class="btn-row"><label class="btn ghost sm" for="mgBFile">导入 CSV<input id="mgBFile" type="file" data-csv-target="#mgB" accept=".csv,.txt,.tsv" hidden></label></div>
-        </div>
-        <div class="field-row">
+
+        <div class="field-row" style="margin-top:16px">
           <div class="field">
             <label for="mgKey">去重依据</label>
-            <select id="mgKey" name="key">
+            <select id="mgKey">
               <option value="phone" selected>手机号</option>
               <option value="name">姓名</option>
-              <option value="line">整行</option>
+              <option value="namephone">姓名 + 手机号</option>
+              <option value="line">整行内容</option>
             </select>
           </div>
           <div class="field">
-            <label for="mgKeep">保留</label>
-            <select id="mgKeep" name="keep">
-              <option value="first" selected>第一次出现</option>
-              <option value="last">最后一次出现</option>
+            <label for="mgMiss">键缺失时</label>
+            <select id="mgMiss">
+              <option value="keep" selected>照样保留</option>
+              <option value="fallback">退回整行比对</option>
+              <option value="drop">丢弃该行</option>
             </select>
           </div>
         </div>
-        <label class="check"><input type="checkbox" id="mgSkipEmpty" name="skip_empty" checked>忽略空行</label>
-        <label class="check"><input type="checkbox" id="mgTrim" name="trim" checked>去掉每列首尾空格</label>
+
+        <div class="field">
+          <label for="mgKeep">重复时默认保留</label>
+          <select id="mgKeep">
+            <option value="first" selected>最先出现的</option>
+            <option value="last">最后出现的</option>
+          </select>
+          <span class="hint">冲突面板里手动挑过的条目，以手动选择为准。</span>
+        </div>
+
+        <label class="check"><input type="checkbox" id="mgSkipEmpty" checked>忽略空行</label>
+        <label class="check"><input type="checkbox" id="mgTrim" checked>去掉每列首尾空格</label>
+        <label class="check"><input type="checkbox" id="mgHeader" checked>识别并跳过表头行</label>
+
         <div class="btn-row col">
           <button class="btn" type="button" id="mgRun">合并去重</button>
-          <button class="btn ghost sm" type="button" id="mgReset">恢复示例名单</button>
+          <button class="btn ghost sm" type="button" id="mgSample">恢复示例名单</button>
+          <button class="btn ghost sm" type="button" id="mgClearAll">清空全部内容</button>
         </div>
+
+        <details class="mg-guide">
+          <summary>使用说明</summary>
+          <ol>
+            <li><b>场景</b>：几份表格各录了一部分人，要合成一份不重复的总表，比如报名表、值班名单、走访名单。</li>
+            <li><b>操作</b>：每份名单一个框，粘贴或导入 CSV；点「合并去重」看结果；顺序用 ↑↓ 调，靠前的来源优先。</li>
+            <li><b>去重键</b>：手机号最稳；只有姓名时选「姓名」；同名不同人要选「姓名 + 手机号」。</li>
+            <li><b>冲突</b>：同一个键出现两种内容（比如部门写法不同），在「冲突明细」里点左边那条决定留谁，结果实时更新。</li>
+            <li><b>注意</b>：所有数据只在本机浏览器里跑，不上传；几千行也是单次遍历，不会卡。</li>
+          </ol>
+        </details>
       </aside>
 
       <section class="tl-output" aria-live="polite">
         <div class="tl-bar">
           <span class="tl-hint">合并结果</span>
-          <span class="tl-hint" id="mgStats">A 0 · B 0 → 0</span>
+          <span class="tl-hint" id="mgStats">— 待合并 —</span>
         </div>
+
         <div class="mg-kpis" id="mgKpis">
-          <div class="mg-kpi"><span>A 行数</span><b>0</b></div>
-          <div class="mg-kpi"><span>B 行数</span><b>0</b></div>
-          <div class="mg-kpi"><span>去掉重复</span><b>0</b></div>
+          <div class="mg-kpi"><span>原始行数</span><b>0</b></div>
+          <div class="mg-kpi"><span>重复条数</span><b>0</b></div>
+          <div class="mg-kpi warn"><span>需人工定夺</span><b>0</b></div>
           <div class="mg-kpi"><span>合并后</span><b>0</b></div>
         </div>
-        <div class="sheet">
-          <div class="sheet-head">
-            <div>
-              <h4>合并结果</h4>
-              <p class="sub">按当前去重依据合并；重复项在状态列标出。</p>
-            </div>
-            <span class="seal">名单 · 预览</span>
-          </div>
-          <table>
-            <thead><tr><th class="num">#</th><th>内容</th><th>来源</th><th>状态</th></tr></thead>
-            <tbody id="mgBody"><tr class="empty-row"><td colspan="4">— 点「合并去重」开始 —</td></tr></tbody>
-          </table>
-          <div class="sheet-foot"><span>数据只在浏览器里处理</span><span id="mgFoot">—</span></div>
+
+        <div class="mg-warn" id="mgWarn" hidden></div>
+
+        <div class="mg-tabs" role="tablist">
+          <button type="button" role="tab" data-pane="result" aria-selected="true">合并结果</button>
+          <button type="button" role="tab" data-pane="conflict" aria-selected="false" id="mgTabConflict">冲突明细</button>
+          <button type="button" role="tab" data-pane="stat" aria-selected="false">来源分布</button>
         </div>
+
+        <div class="mg-pane" id="mgPaneResult">
+          <div class="sheet">
+            <div class="sheet-head">
+              <div>
+                <h4>合并后的名单</h4>
+                <p class="sub">同一去重键只保留一条；「合并」列表示这一条吸收了同键的几行。</p>
+              </div>
+              <span class="seal">名单 · 预览</span>
+            </div>
+            <table>
+              <thead><tr><th class="num">#</th><th>内容</th><th>来源</th><th>合并</th></tr></thead>
+              <tbody id="mgBody"><tr class="empty-row"><td colspan="4">— 点「合并去重」开始 —</td></tr></tbody>
+            </table>
+            <div class="sheet-foot"><span>数据只在浏览器里处理</span><span id="mgFoot">—</span></div>
+          </div>
+          <p class="mg-archive" id="mgArchive">还没有合并留档。</p>
+          <div class="btn-row">
+            <button class="btn ghost sm" type="button" id="mgMore" hidden>显示更多</button>
+          </div>
+        </div>
+
+        <div class="mg-pane" id="mgPaneConflict" hidden>
+          <div class="sheet">
+            <div class="sheet-head">
+              <div>
+                <h4>冲突明细</h4>
+                <p class="sub">同一个键、不同内容。标橙的格子是两边不一样的地方，点一行选定保留哪条。</p>
+              </div>
+              <span class="seal">逐条定夺</span>
+            </div>
+            <div id="mgConflicts" style="padding:2px 0 4px"></div>
+            <div class="sheet-foot"><span>不选就按左侧「默认保留」规则处理</span><span id="mgConflictFoot">—</span></div>
+          </div>
+        </div>
+
+        <div class="mg-pane" id="mgPaneStat" hidden>
+          <div class="sheet">
+            <div class="sheet-head">
+              <div>
+                <h4>来源分布</h4>
+                <p class="sub">每份名单贡献了多少行，其中多少条进了最终结果。</p>
+              </div>
+              <span class="seal">统计</span>
+            </div>
+            <div class="mg-srcbar" id="mgSrcBars"></div>
+            <div class="sheet-foot"><span>「贡献」= 最终结果里来自该名单的条数</span><span id="mgStatFoot">—</span></div>
+          </div>
+        </div>
+
         <div class="btn-row">
-          <button class="btn ghost sm" type="button" id="mgCopy">复制结果</button>
-          <button class="btn ghost sm" type="button" id="mgCsv">导出 CSV</button>
+          <button class="btn ghost sm" type="button" id="mgCopy">复制合并结果</button>
+          <button class="btn ghost sm" type="button" id="mgCsv">导出合并 CSV</button>
+          <button class="btn ghost sm" type="button" id="mgCsvDup">导出重复明细 CSV</button>
+          <button class="btn ghost sm" type="button" data-print>打印</button>
         </div>
       </section>
     </div>
@@ -156,7 +211,9 @@
   </div>
 </main>
 
-<script src="assets/main.js?v=20261209d"></script>
-<script src="assets/tool-merge.js?v=20261209a"></script>
+<script src="assets/main.js?v=20261214b"></script>
+<script src="assets/store-base.js?v=20261214b"></script>
+<script src="assets/store-merge.js?v=20261214b"></script>
+<script src="assets/tool-merge.js?v=20261214b"></script>
 </body>
 </html>

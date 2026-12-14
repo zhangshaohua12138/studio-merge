@@ -1,14 +1,14 @@
 {
   "name": "名单合并去重 · 工作室",
   "short_name": "名单合并去重",
-  "description": "合并两张名单并按手机号、姓名或整行去重：自动识别分隔符，统计重复数量，保留首次或末次记录，结果可复制或导出 CSV。",
+  "description": "把多份名单合并成一份：按手机号、姓名、姓名+手机或整行去重，冲突项逐条定夺，结果导出 CSV。纯本地处理。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#05070A",
-  "theme_color": "#05070A",
+  "background_color": "#FAF9F5",
+  "theme_color": "#FAF9F5",
   "icons": [
     {
       "src": "assets/app-icon-192.png",
