@@ -1,17 +1,17 @@
 /* 离线缓存：只缓存本站静态资源，网络请求失败时回退缓存 */
-var CACHE = 'studio-merge-v20261215a';
+var CACHE = 'studio-merge-v20261215b';
 var ASSETS = [
   './',
-  './assets/studio-store.js?v=20261215a',
+  './assets/studio-store.js?v=20261215b',
   './index.html',
   './manifest.json',
-  './assets/style.css?v=20261215a',
-  './assets/tool.css?v=20261215a',
-  './assets/tool-merge.css?v=20261215a',
-  './assets/main.js?v=20261215a',
-  './assets/store-merge.js?v=20261215a',
-  './assets/vendor/xlsx.full.min.js?v=20261215a',
-  './assets/tool-merge.js?v=20261215a',
+  './assets/style.css?v=20261215b',
+  './assets/tool.css?v=20261215b',
+  './assets/tool-merge.css?v=20261215b',
+  './assets/main.js?v=20261215b',
+  './assets/store-merge.js?v=20261215b',
+  './assets/vendor/xlsx.full.min.js?v=20261215b',
+  './assets/tool-merge.js?v=20261215b',
   './assets/app-icon-192.png',
   './assets/app-icon-512.png'
 ];

@@ -48,16 +48,39 @@
     };
   }
 
-  /* ---------------- 存取：统一走 MergeStore，业务代码不直接碰 localStorage ---------------- */
+  /* ---------------- 存取：业务代码不直接碰 localStorage（S-3 / Q-2 方案 a） ----------------
+   * 原始名单不上传：studio-store 的 remote set() 会把任意键都 PUT 到服务端，所以 lists 不能走
+   * MergeStore.set —— 只写本机键 studio-merge-lists-local；
+   * 同步到服务器的 state 只放选项，不含任何名单原文。 */
   var Store = window.MergeStore || null;
+  /* 键名 = studio-store.js 的 prefix('studio-merge-') + 'lists-local'；与会话无关，换 session 名单不丢 */
+  var LISTS_KEY = 'studio-merge-lists-local';
+  var ToolStorage = {
+    read: function () {
+      try {
+        var raw = window.localStorage.getItem(LISTS_KEY);
+        if (raw === null) return null;
+        var v = JSON.parse(raw);
+        return Array.isArray(v) ? v : null;
+      } catch (e) { return null; }
+    },
+    write: function (v) {
+      try { window.localStorage.setItem(LISTS_KEY, JSON.stringify(v)); return true; } catch (e) { return false; }
+    }
+  };
 
   function snapshot() {
+    /* 只同步选项；lists 永不进快照 */
     return {
-      lists: state.lists, key: state.key, miss: state.miss, keep: state.keep,
+      key: state.key, miss: state.miss, keep: state.keep,
       skipEmpty: state.skipEmpty, trim: state.trim, header: state.header, choices: state.choices
     };
   }
+  function listsSnapshot() {
+    return state.lists.map(function (l) { return { name: l.name, text: l.text }; });
+  }
   function save() {
+    ToolStorage.write(listsSnapshot());
     if (!Store) return Promise.resolve(null);
     return Store.set('state', snapshot()).catch(function () { return null; });
   }
@@ -68,20 +91,40 @@
     if (document.visibilityState === 'hidden') save();
   });
 
+  function applyOption(d) {
+    state.key = d.key || 'phone';
+    state.miss = d.miss || 'keep';
+    state.keep = d.keep || 'merge';
+    state.skipEmpty = d.skipEmpty !== false;
+    state.trim = d.trim !== false;
+    state.header = d.header !== false;
+    state.choices = d.choices && typeof d.choices === 'object' ? d.choices : {};
+  }
+
   function load() {
-    if (!Store) return Promise.resolve(false);
+    var hadLegacy = false;
+    var localLists = ToolStorage.read();
+    if (localLists && localLists.length) {
+      state.lists = localLists.map(function (l) { return newList(l.name || '名单', l.text || ''); });
+    }
+    if (!Store) return Promise.resolve(!!(localLists && localLists.length));
     return Store.get('state', null).then(function (d) {
-      if (!d || !Array.isArray(d.lists) || !d.lists.length) return false;
-      state.lists = d.lists.map(function (l) { return newList(l.name || '名单', l.text || ''); });
-      state.key = d.key || 'phone';
-      state.miss = d.miss || 'keep';
-      state.keep = d.keep || 'merge';
-      state.skipEmpty = d.skipEmpty !== false;
-      state.trim = d.trim !== false;
-      state.header = d.header !== false;
-      state.choices = d.choices && typeof d.choices === 'object' ? d.choices : {};
-      return true;
-    }).catch(function () { return false; });
+      if (d && typeof d === 'object') {
+        /* 旧版本把 lists 一起 PUT 了：读到就地清掉（下面立刻重写 state），下次 GET 不再含原文 */
+        if (Array.isArray(d.lists) && d.lists.length) {
+          hadLegacy = true;
+          if (!localLists || !localLists.length) {
+            state.lists = d.lists.map(function (l) { return newList(l.name || '名单', l.text || ''); });
+            ToolStorage.write(listsSnapshot());
+          }
+        }
+        applyOption(d);
+      }
+      if (hadLegacy) Store.set('state', snapshot()).catch(function () { return null; });
+      return !!(localLists && localLists.length) || hadLegacy;
+    }).catch(function () {
+      return !!(localLists && localLists.length);
+    });
   }
 
   /* ---------------- 名单卡片 ---------------- */
@@ -589,7 +632,7 @@
   }
 
   /* 结果留档：合并结果写到 store 的 last-result，方便下次打开核对上一版。
-   * 只存聚合统计，不存 resultLines 原文（Q-1 方案 a），避免名单内容被带到服务端。 */
+   * 只存聚合统计，不存 resultLines 原文（Q-1 方案 a）；state 快照也不含 lists，原文名单只在本机。 */
   var archiveSoon = debounce(function (r) {
     if (!Store || !r || !r.rows.length) return;
     Store.set('last-result', {
@@ -682,7 +725,27 @@
       return list || [];
     }).catch(function () { return []; });
   }
+  /* US-3.4：本地模式（?store=local 或接口不通已回退）不上传，保存按钮置灰并说明原因。
+   * 模式可能随时变（启动 ping 失败才回退、用户切回 remote），所以 mode 和 status 都挂。 */
+  var ARC_LOCAL_TIP = '本地模式不上传，仅保存在本机';
+  function syncArcBtn() {
+    var btn = $('#mgSaveArc');
+    if (!btn) return;
+    var remote = !!(Store && Store.isRemote && Store.isRemote());
+    if (remote) {
+      btn.disabled = false;
+      btn.title = '把本次合并的聚合统计（不含名单内容）存到服务器，换设备也能看';
+    } else {
+      btn.disabled = true;
+      btn.title = ARC_LOCAL_TIP + '；连上服务器后可保存留档';
+    }
+  }
+
   function pushArchive(r) {
+    if (Store && Store.isRemote && !Store.isRemote()) {
+      window.alert(ARC_LOCAL_TIP + '。');
+      return;
+    }
     if (!Store || !r || !r.rows.length) { window.alert('还没有可留档的合并结果。'); return; }
     var item = {
       at: new Date().toISOString(),
@@ -700,12 +763,14 @@
     var btn = $('#mgSaveArc');
     if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
     Store.push('archives', item).then(function () {
-      if (btn) { btn.textContent = '保存到服务器'; btn.disabled = false; }
+      if (btn) { btn.textContent = '保存到服务器'; }
+      syncArcBtn();              /* 推送途中若已回退本地，按钮要跟着置灰 */
       return loadArchives();
     }).then(function () {
       flash($('#mgSaveArc'), '已留档');
     }).catch(function () {
-      if (btn) { btn.textContent = '保存到服务器'; btn.disabled = false; }
+      if (btn) { btn.textContent = '保存到服务器'; }
+      syncArcBtn();
       window.alert('留档失败：当前网络不可用或服务端未响应。列表与合并结果不受影响，可稍后重试。');
     });
   }
@@ -747,8 +812,10 @@
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function toCsv(rows) {
-    return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    /* US-4.2：首行提示注释（Excel 双击打开时首行是纯文本，不参与公式；提示把手机号/编号列设成文本格式） */
+    return CSV_HINT + '\r\n' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
   }
+  var CSV_HINT = '# 手机号/编号列为文本，若 Excel 自动转数字请将该列设为文本格式';
 
   function flash(btn, text) {
     var old = btn.textContent;
@@ -929,14 +996,21 @@
       return Store ? Store.get('last-result', null) : null;
     }).then(function (arc) {
       renderArchive(arc);
+      syncArcBtn();
       return loadArchives();
     }).catch(function (err) {
       if (window.console) console.error('[merge] 初始化失败', err);
       state.lists = state.lists.length ? state.lists : SAMPLE.map(function (s) { return newList(s.name, s.text); });
       renderLists();
+      syncArcBtn();
       renderAll();
     });
   }
+  /* 徽标/模式变化（local 直接进、或请求失败回退）时同步按钮状态；
+   * onStatus 立刻回放当前状态，保证 boot 之前发生的回退也不会漏掉。 */
+  if (Store && Store.onStatus) Store.onStatus(syncArcBtn);
+  window.addEventListener('studio-store', syncArcBtn);
+  window.addEventListener('studio-store-status', syncArcBtn);
   boot();
 
   /* 离线：注册 Service Worker（file:// 打开会静默失败，不影响使用） */
