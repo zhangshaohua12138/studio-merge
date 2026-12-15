@@ -88,7 +88,7 @@ GitHub Pages：`main` 分支根目录，推送即自动更新。静态资源带 
 ### 2026-12-15（v20261215b · 阻断修复）
 - **修复：原始名单被整块上传到服务端**（违反 PRD §9 S-3 / Q-2 与「不上传原始名单」文案）。
   `state` 同步到服务器的只剩选项（去重键 / 缺失策略 / 保留策略 / 三个开关 / 冲突定夺），
-  原始名单只写本机键 `studio-merge-merge:lists-local`（`tool-merge.js` 的 `ToolStorage`，页面只此一处碰 `localStorage`）。
+  原始名单只写本机键 `studio-merge-lists-local`（`tool-merge.js` 的 `ToolStorage`，页面只此一处碰 `localStorage`）。
   旧版本已经 PUT 上去的 `state.lists` 在页面打开时会被就地清掉并重写。
 - **US-3.4**：本地模式（`?store=local` 或接口不通已回退）下「保存到服务器」置灰，title 写明「本地模式不上传，仅保存在本机」；模式切换（`studio-store` 事件）实时同步。
 - **US-4.2**：导出 CSV 首行加提示注释 `# 手机号/编号列为文本，若 Excel 自动转数字请将该列设为文本格式`（合并结果与重复明细两份都加）。
